@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <!-- PWA / iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SDM Hub" />
+    <meta name="theme-color" content="#16C060" />
+    <meta name="description" content="Surge Digital Marketing — Business Command Center" />
+
+    <!-- Icons -->
+    <link rel="icon"             type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+
+    <title>SDM Business Hub</title>
+
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html { height: 100%; height: -webkit-fill-available; }
+      body {
+        min-height: 100vh;
+        min-height: -webkit-fill-available;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        background: #fff;
+        /* Safe area insets for iPhone notch/home bar */
+        padding-top:    env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        padding-left:   env(safe-area-inset-left);
+        padding-right:  env(safe-area-inset-right);
+      }
+      #root { min-height: 100vh; }
+      select, input, textarea, button { font-family: inherit; }
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      input[type="number"] { -moz-appearance: textfield; }
+      input, select, textarea {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 14px;
+        width: 100%;
+        outline: none;
+        transition: border-color 0.15s;
+        background: #fff;
+        color: #1a1a1a;
+        /* Prevent iOS zoom on focus */
+        font-size: max(16px, 12px);
+      }
+      input:focus, select:focus, textarea:focus { border-color: #16C060; box-shadow: 0 0 0 2px rgba(22,192,96,0.12); }
+      button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      /* Smooth scrolling on iOS */
+      * { -webkit-overflow-scrolling: touch; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
