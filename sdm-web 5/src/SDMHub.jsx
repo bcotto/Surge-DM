@@ -4,7 +4,8 @@ import {
   LayoutDashboard, Users, FileText, DollarSign, Calculator,
   CreditCard, Palette, Plus, Search, X, Check, Send, Eye,
   Trash2, Zap, Edit2, Printer, Download, Copy, PlusCircle,
-  MinusCircle, CheckCircle2, MessageSquare, ChevronRight
+  MinusCircle, CheckCircle2, MessageSquare, ChevronRight,
+  TrendingUp, Clock
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis,
@@ -2522,14 +2523,650 @@ function DesignHub() {
 
 // ─── Navigation Config ────────────────────────────────────────────────────
 const NAV = [
-  { id: "dashboard",  label: "Dashboard",  Icon: LayoutDashboard },
-  { id: "customers",  label: "Customers",  Icon: Users           },
-  { id: "invoices",   label: "Quotes",     Icon: FileText        },
-  { id: "expenses",   label: "Expenses",   Icon: DollarSign      },
-  { id: "calculator", label: "Pricing",    Icon: Calculator      },
-  { id: "payments",   label: "Payments",   Icon: CreditCard      },
-  { id: "design",     label: "Design Hub", Icon: Palette         },
+  { id: "dashboard",  label: "Home",     Icon: LayoutDashboard },
+  { id: "customers",  label: "Clients",  Icon: Users           },
+  { id: "invoices",   label: "Quotes",   Icon: FileText        },
+  { id: "expenses",   label: "Expenses", Icon: DollarSign      },
+  { id: "calculator", label: "Pricing",  Icon: Calculator      },
+  { id: "payments",   label: "Payments", Icon: CreditCard      },
+  { id: "design",     label: "Design",   Icon: Palette         },
 ];
+
+// Mobile nav shows 5 primary tabs; remaining in "More" overflow
+const NAV_PRIMARY = ["dashboard", "invoices", "customers", "expenses", "payments"];
+
+// ─── Responsive hook ──────────────────────────────────────────────────────
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  return isMobile;
+}
+
+// ─── Mobile-specific shared components ───────────────────────────────────
+const MobileCard = ({ children, style }) => (
+  <div style={{
+    background: "#fff", borderRadius: 16,
+    boxShadow: "0 1px 4px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.04)",
+    overflow: "hidden", ...style
+  }}>{children}</div>
+);
+
+const MobileMetric = ({ label, value, sub, accent, icon }) => (
+  <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div>
+        <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4, fontWeight: 500 }}>{label}</div>
+        <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.5px", color: accent || "#0f172a" }}>{value}</div>
+        {sub && <div style={{ fontSize: 11, color: accent || "#94a3b8", marginTop: 2 }}>{sub}</div>}
+      </div>
+      {icon && <div style={{ width: 36, height: 36, borderRadius: 10, background: (accent || G) + "18", display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</div>}
+    </div>
+  </div>
+);
+
+// ─── Mobile Dashboard ─────────────────────────────────────────────────────
+function MobileDashboard({ customers, invoices, expenses }) {
+  const availYears = [...new Set([
+    ...invoices.map(i => parseInt((i.date || i.issued || "2026").slice(0, 4))),
+    ...expenses.map(e => parseInt((e.date || "2026").slice(0, 4))),
+  ])].filter(Boolean).sort((a, b) => b - a);
+  const [year, setYear] = useState(availYears[0] || 2026);
+
+  const yInvs  = invoices.filter(i => parseInt((i.date || i.issued || "").slice(0, 4)) === year);
+  const yExps  = expenses.filter(e => parseInt((e.date || "").slice(0, 4)) === year);
+  const paid   = yInvs.filter(i => i.status === "Paid").reduce((s, i) => s + getQuoteTotal(i), 0);
+  const exptot = yExps.reduce((s, e) => s + e.amount, 0);
+  const net    = paid - exptot;
+  const owed   = invoices.filter(i => ["Pending","Overdue"].includes(i.status)).reduce((s,i)=>s+getQuoteTotal(i),0);
+
+  return (
+    <div style={{ padding: "16px 16px 0" }}>
+      {/* Year picker */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Overview</div>
+          <div style={{ fontSize: 12, color: "#94a3b8" }}>Surge Digital Marketing</div>
+        </div>
+        <select value={year} onChange={e => setYear(+e.target.value)}
+          style={{ fontSize: 13, fontWeight: 700, padding: "6px 12px", borderRadius: 20, border: "1.5px solid " + G, color: G, background: G + "12", cursor: "pointer", width: "auto" }}>
+          {availYears.map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+
+      {/* KPI 2-col grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+        <MobileMetric label={"Revenue " + year} value={"$" + Math.round(paid).toLocaleString()} accent={G}
+          icon={<DollarSign size={16} color={G} />} />
+        <MobileMetric label={"Expenses " + year} value={"$" + Math.round(exptot).toLocaleString()} accent="#ef4444"
+          icon={<DollarSign size={16} color="#ef4444" />} />
+        <MobileMetric label="Net Income" value={(net >= 0 ? "+" : "") + "$" + Math.abs(Math.round(net)).toLocaleString()}
+          accent={net >= 0 ? "#15803d" : "#ef4444"} sub={paid > 0 ? Math.round((net/paid)*100) + "% margin" : ""}
+          icon={<TrendingUp size={16} color={net >= 0 ? "#15803d" : "#ef4444"} />} />
+        <MobileMetric label="Outstanding" value={"$" + Math.round(owed).toLocaleString()} accent="#f59e0b"
+          icon={<Clock size={16} color="#f59e0b" />} />
+      </div>
+
+      {/* Recent activity */}
+      <MobileCard style={{ marginBottom: 16 }}>
+        <div style={{ padding: "14px 16px 10px", fontSize: 13, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid #f1f5f9" }}>
+          Recent Paid — {year}
+        </div>
+        {yInvs.filter(i => i.status === "Paid").slice(-5).reverse().map((inv, i, arr) => (
+          <div key={inv.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderBottom: i < arr.length-1 ? "1px solid #f8fafc" : "none" }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{inv.customer}</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", fontFamily: "monospace" }}>{inv.id}</div>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: G }}>${getQuoteTotal(inv).toFixed(2)}</div>
+          </div>
+        ))}
+        {yInvs.filter(i=>i.status==="Paid").length===0 && (
+          <div style={{ padding: "20px 16px", textAlign: "center", color: "#94a3b8", fontSize: 13 }}>No paid invoices for {year}.</div>
+        )}
+      </MobileCard>
+
+      {/* Active clients count */}
+      <MobileCard style={{ marginBottom: 16 }}>
+        <div style={{ padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 500, marginBottom: 2 }}>Active Clients</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: G }}>{customers.filter(c=>c.status==="Active").length}</div>
+          </div>
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: G+"18", display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Users size={22} color={G} />
+          </div>
+        </div>
+      </MobileCard>
+    </div>
+  );
+}
+
+// ─── Mobile Clients ───────────────────────────────────────────────────────
+function MobileCustomers({ customers, setCustomers }) {
+  const [search,   setSearch]   = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [expanded, setExpanded] = useState(null);
+  const blankForm = { name:"", email:"", phone:"", city:"", state:"", paymentMethod:"Zelle", service:"", status:"Active" };
+  const [form, setForm] = useState(blankForm);
+
+  const filtered = customers.filter(c => {
+    const q = search.toLowerCase();
+    return !q || c.name.toLowerCase().includes(q) || (c.email||"").toLowerCase().includes(q) || (c.phone||"").includes(q);
+  });
+
+  const save = () => {
+    if (!form.name.trim()) return;
+    setCustomers(p => [...p, { ...form, id: Date.now(), joined: new Date().getFullYear().toString(), revenue: 0 }]);
+    setForm(blankForm); setShowForm(false);
+  };
+
+  const PAY_COLORS = { Zelle:"#6d28d9", Cashapp:"#16C060", Square:"#1a1a1a", Venmo:"#008cff", Check:"#64748b", Other:"#64748b" };
+
+  return (
+    <div style={{ padding: "16px 16px 0" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Clients</div>
+        <button onClick={() => setShowForm(true)} style={{ display: "flex", alignItems: "center", gap: 5, padding: "10px 16px", borderRadius: 12, background: G, color: "#fff", border: "none", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+          <Plus size={14} /> Add
+        </button>
+      </div>
+
+      {/* Search */}
+      <div style={{ position: "relative", marginBottom: 14 }}>
+        <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", pointerEvents: "none" }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." style={{ paddingLeft: 36, borderRadius: 12, fontSize: 15, padding: "12px 12px 12px 36px" }} />
+      </div>
+
+      {/* Client cards */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {filtered.map(c => {
+          const isOpen = expanded === c.id;
+          const pc = PAY_COLORS[c.paymentMethod] || "#64748b";
+          return (
+            <MobileCard key={c.id}>
+              <div onClick={() => setExpanded(isOpen ? null : c.id)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", cursor: "pointer" }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, background: G+"1a", display:"flex", alignItems:"center", justifyContent:"center", flexShrink: 0 }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: G }}>{c.name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase()}</span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</div>
+                  <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>{c.service || "No service set"} · {[c.city, c.state].filter(Boolean).join(", ") || "No location"}</div>
+                </div>
+                <div style={{ textAlign: "right", flexShrink: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: G }}>{c.revenue > 0 ? "$" + c.revenue.toLocaleString() : "New"}</div>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: pc, background: pc+"18", padding: "2px 7px", borderRadius: 20 }}>{c.paymentMethod || "—"}</span>
+                </div>
+              </div>
+              {isOpen && (
+                <div style={{ padding: "12px 16px 16px", borderTop: "1px solid #f1f5f9", background: "#fafafa" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    {[
+                      { label: "Email",   value: c.email  || "—" },
+                      { label: "Phone",   value: c.phone  || "—" },
+                      { label: "City",    value: c.city   || "—" },
+                      { label: "State",   value: c.state  || "—" },
+                      { label: "Payment", value: c.paymentMethod || "—" },
+                      { label: "Since",   value: c.joined || "—" },
+                    ].map(({ label, value }) => (
+                      <div key={label}>
+                        <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 2 }}>{label}</div>
+                        <div style={{ fontSize: 13, color: "#0f172a", fontWeight: 500 }}>{value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => setCustomers(p => p.filter(x => x.id !== c.id))}
+                    style={{ marginTop: 12, width: "100%", padding: "10px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#ef4444", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                    Remove Client
+                  </button>
+                </div>
+              )}
+            </MobileCard>
+          );
+        })}
+        {filtered.length === 0 && <div style={{ textAlign: "center", padding: 32, color: "#94a3b8", fontSize: 14 }}>No clients found.</div>}
+      </div>
+
+      {showForm && (
+        <Modal title="Add Client" onClose={() => { setShowForm(false); setForm(blankForm); }}>
+          <Fld label="Name"><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Client name" style={inp}/></Fld>
+          <Fld label="Email"><input value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} placeholder="email@example.com" style={inp}/></Fld>
+          <Fld label="Phone"><input value={form.phone} onChange={e=>setForm(f=>({...f,phone:e.target.value}))} placeholder="(617) 555-0000" style={inp}/></Fld>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <Fld label="City"><input value={form.city} onChange={e=>setForm(f=>({...f,city:e.target.value}))} placeholder="Chelsea" style={inp}/></Fld>
+            <Fld label="State"><input value={form.state} onChange={e=>setForm(f=>({...f,state:e.target.value}))} placeholder="MA" style={inp}/></Fld>
+          </div>
+          <Fld label="Payment Method">
+            <select value={form.paymentMethod} onChange={e=>setForm(f=>({...f,paymentMethod:e.target.value}))} style={inp}>
+              {["Zelle","Cashapp","Square","Venmo","Check","Other"].map(p=><option key={p}>{p}</option>)}
+            </select>
+          </Fld>
+          <Fld label="Service"><input value={form.service} onChange={e=>setForm(f=>({...f,service:e.target.value}))} placeholder="Logo Design, Web Design..." style={inp}/></Fld>
+          <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+            <button onClick={() => { setShowForm(false); setForm(blankForm); }} style={{ flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #e2e8f0", background: "#f8fafc", fontSize: 14, cursor: "pointer" }}>Cancel</button>
+            <Btn onClick={save} style={{ flex: 2, padding: "12px", borderRadius: 10, fontSize: 14 }}>Add Client</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── Mobile Invoices list ─────────────────────────────────────────────────
+function MobileInvoices({ invoices, setInvoices, customers }) {
+  const [editorTarget, setEditorTarget] = useState(null);
+  const [filter, setFilter] = useState("All");
+
+  const openNew = (docType) => {
+    const blank = docType === "invoice" ? blankSimpleInvoice(invoices.length+1) : blankInvoice(invoices.length+1);
+    setInvoices(p => [...p, blank]);
+    setEditorTarget(blank);
+  };
+
+  const STATUS_OPTS = ["All","Paid","Pending","Overdue","Draft"];
+  const filtered = filter === "All" ? invoices : invoices.filter(i => i.status === filter);
+
+  // Group by client
+  const grouped = {};
+  filtered.forEach(inv => {
+    const k = inv.customer || "Unknown";
+    if (!grouped[k]) grouped[k] = [];
+    grouped[k].push(inv);
+  });
+
+  return (
+    <div style={{ padding: "16px 16px 0" }}>
+      <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", marginBottom: 14 }}>Quotes &amp; Invoices</div>
+
+      {/* Two action buttons */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+        <button onClick={() => openNew("invoice")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "13px", borderRadius: 12, background: "#0f172a", color: "#fff", border: "none", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+          <Plus size={15} /> New Invoice
+        </button>
+        <button onClick={() => openNew("quote")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "13px", borderRadius: 12, background: G, color: "#fff", border: "none", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+          <Plus size={15} /> New Quote
+        </button>
+      </div>
+
+      {/* Filter pills */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 14, overflowX: "auto", paddingBottom: 4 }}>
+        {STATUS_OPTS.map(s => {
+          const sc = STATUS_COLORS[s] || { bg: filter===s ? G+"18" : "#f1f5f9", color: filter===s ? G : "#64748b" };
+          return (
+            <button key={s} onClick={() => setFilter(s)} style={{
+              padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer", whiteSpace: "nowrap",
+              fontSize: 12, fontWeight: 600,
+              background: filter===s ? G : "#f1f5f9",
+              color: filter===s ? "#fff" : "#64748b",
+              flexShrink: 0,
+            }}>{s}</button>
+          );
+        })}
+      </div>
+
+      {/* Client grouped cards */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {Object.entries(grouped).map(([clientName, clientInvs]) => {
+          const total = clientInvs.reduce((s,i)=>s+getQuoteTotal(i),0);
+          return (
+            <MobileCard key={clientName}>
+              <div style={{ padding: "12px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #f8fafc" }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{clientName}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: G }}>${total.toFixed(2)}</div>
+              </div>
+              {clientInvs.map((inv, i) => (
+                <div key={inv.id} onClick={() => setEditorTarget({...inv})}
+                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderBottom: i<clientInvs.length-1?"1px solid #f8fafc":"none", cursor: "pointer", background: "#fff" }}
+                  onTouchStart={e => e.currentTarget.style.background="#f8fafc"}
+                  onTouchEnd={e => e.currentTarget.style.background="#fff"}>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                      <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: inv.docType==="invoice"?"#0f172a":G+"22", color: inv.docType==="invoice"?"#fff":G }}>
+                        {inv.docType==="invoice"?"INV":"QUOTE"}
+                      </span>
+                      <span style={{ fontSize: 12, fontFamily: "monospace", color: "#94a3b8" }}>{inv.id}</span>
+                    </div>
+                    <div style={{ fontSize: 13, color: "#475569" }}>{inv.serviceType || "Service"}</div>
+                    <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 1 }}>{inv.date || inv.issued || ""}</div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>${getQuoteTotal(inv).toFixed(2)}</div>
+                    <Badge status={inv.status} />
+                  </div>
+                </div>
+              ))}
+            </MobileCard>
+          );
+        })}
+        {Object.keys(grouped).length === 0 && (
+          <div style={{ textAlign: "center", padding: 32, color: "#94a3b8", fontSize: 14 }}>No {filter === "All" ? "" : filter.toLowerCase()} invoices yet.</div>
+        )}
+      </div>
+
+      {editorTarget && (
+        <InvoiceEditor inv={editorTarget} invoices={invoices} setInvoices={setInvoices} customers={customers} onClose={() => setEditorTarget(null)} />
+      )}
+    </div>
+  );
+}
+
+// ─── Mobile Expenses ──────────────────────────────────────────────────────
+function MobileExpenses({ expenses, setExpenses }) {
+  const availYears = [...new Set(expenses.map(e=>parseInt((e.date||"2026").slice(0,4))))].filter(Boolean).sort((a,b)=>b-a);
+  const [yr, setYr]       = useState(2026);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm]   = useState({ desc:"", amount:"", category:"Software", date:"", recurring:false });
+
+  const yExp  = expenses.filter(e=>parseInt((e.date||"").slice(0,4))===yr);
+  const total = yExp.reduce((s,e)=>s+e.amount,0);
+  const recur = yExp.filter(e=>e.recurring).reduce((s,e)=>s+e.amount,0);
+
+  const today = new Date("2026-05-04");
+  const upcoming = expenses.filter(e => { const d=new Date(e.date); const diff=(d-today)/(1000*60*60*24); return diff>=0&&diff<=45; });
+
+  const save = () => {
+    if (!form.desc||!form.amount) return;
+    setExpenses(p=>[...p,{...form,id:Date.now(),amount:parseFloat(form.amount),year:yr}]);
+    setForm({desc:"",amount:"",category:"Software",date:"",recurring:false}); setShowForm(false);
+  };
+
+  return (
+    <div style={{ padding: "16px 16px 0" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Expenses</div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <select value={yr} onChange={e=>setYr(+e.target.value)}
+            style={{ fontSize: 13, fontWeight: 700, padding: "6px 12px", borderRadius: 20, border: "1.5px solid "+G, color: G, background: G+"12", width: "auto" }}>
+            {availYears.map(y=><option key={y} value={y}>{y}</option>)}
+          </select>
+          <button onClick={()=>setShowForm(true)} style={{ width:40, height:40, borderRadius:12, background:G, color:"#fff", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+            <Plus size={16}/>
+          </button>
+        </div>
+      </div>
+
+      {/* Upcoming alert */}
+      {upcoming.length > 0 && (
+        <div style={{ marginBottom: 14, padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderLeft: "4px solid #f59e0b", borderRadius: "0 12px 12px 0" }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "#92400e", marginBottom: 4 }}>⚠️ Upcoming ({upcoming.length})</div>
+          {upcoming.map(e=><div key={e.id} style={{ fontSize: 12, color: "#78350f" }}><strong>{e.desc}</strong> — ${e.amount.toFixed(2)} on {e.date}</div>)}
+        </div>
+      )}
+
+      {/* KPIs */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+        <MobileMetric label={"Total " + yr} value={"$" + total.toFixed(2)} accent="#ef4444" icon={<DollarSign size={16} color="#ef4444"/>}/>
+        <MobileMetric label="Monthly Recurring" value={"$" + recur.toFixed(2)} sub={"$"+(recur*12).toFixed(0)+"/yr"} icon={<TrendingUp size={16} color="#64748b"/>}/>
+      </div>
+
+      {/* Recurring subscriptions */}
+      {yr === 2026 && yExp.filter(e=>e.recurring).length > 0 && (
+        <MobileCard style={{ marginBottom: 14 }}>
+          <div style={{ padding: "12px 16px 8px", fontSize: 13, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid #f1f5f9" }}>Monthly Subscriptions</div>
+          {yExp.filter(e=>e.recurring).map(e=>(
+            <div key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"11px 16px", borderBottom:"1px solid #f8fafc" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <span style={{ fontSize:9, background:"#dbeafe", color:"#1d4ed8", borderRadius:3, padding:"1px 5px", fontWeight:700 }}>↻</span>
+                <span style={{ fontSize:13, color:"#0f172a", fontWeight:500 }}>{e.desc}</span>
+              </div>
+              <span style={{ fontSize:13, fontWeight:700, color:"#1d4ed8" }}>${e.amount.toFixed(2)}/mo</span>
+            </div>
+          ))}
+        </MobileCard>
+      )}
+
+      {/* Expense list */}
+      <MobileCard style={{ marginBottom: 16 }}>
+        {yExp.filter(e=>!e.recurring).map((e,i,arr)=>(
+          <div key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 16px", borderBottom:i<arr.length-1?"1px solid #f8fafc":"none" }}>
+            <div>
+              <div style={{ fontSize:13, color:"#0f172a", fontWeight:500 }}>{e.desc}</div>
+              <div style={{ fontSize:11, color:"#94a3b8", marginTop:1 }}>{e.category} · {e.date}</div>
+            </div>
+            <span style={{ fontSize:14, fontWeight:700, color:"#ef4444" }}>-${e.amount.toFixed(2)}</span>
+          </div>
+        ))}
+        {yExp.filter(e=>!e.recurring).length===0&&<div style={{padding:"16px",textAlign:"center",color:"#94a3b8",fontSize:13}}>No one-time expenses for {yr}.</div>}
+      </MobileCard>
+
+      {showForm && (
+        <Modal title="Add Expense" onClose={()=>setShowForm(false)}>
+          <Fld label="Description"><input value={form.desc} onChange={e=>setForm(f=>({...f,desc:e.target.value}))} placeholder="Adobe Creative Cloud" style={inp}/></Fld>
+          <Fld label="Amount ($)"><input type="number" step="0.01" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="0.00" style={inp}/></Fld>
+          <Fld label="Category">
+            <select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={inp}>
+              {["Software","Advertising","Infrastructure","Operations","Other"].map(c=><option key={c}>{c}</option>)}
+            </select>
+          </Fld>
+          <Fld label="Date"><input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={inp}/></Fld>
+          <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:14, marginBottom:16, cursor:"pointer", padding:"4px 0" }}>
+            <input type="checkbox" checked={form.recurring} onChange={e=>setForm(f=>({...f,recurring:e.target.checked}))} style={{ width:18, height:18 }}/>
+            Recurring monthly
+          </label>
+          <div style={{ display:"flex", gap:8 }}>
+            <button onClick={()=>setShowForm(false)} style={{ flex:1, padding:"12px", borderRadius:10, border:"1px solid #e2e8f0", background:"#f8fafc", fontSize:14, cursor:"pointer" }}>Cancel</button>
+            <Btn onClick={save} style={{ flex:2, padding:"12px", fontSize:14 }}>Add</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── Mobile Payments ──────────────────────────────────────────────────────
+function MobilePayments({ invoices, setInvoices }) {
+  const getT   = inv => getQuoteTotal(inv);
+  const pending = invoices.filter(i=>["Pending","Overdue"].includes(i.status));
+  const paid    = invoices.filter(i=>i.status==="Paid");
+  const markPaid = id => setInvoices(p=>p.map(i=>i.id===id?{...i,status:"Paid"}:i));
+
+  return (
+    <div style={{ padding: "16px 16px 0" }}>
+      <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", marginBottom: 14 }}>Payments</div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
+        <MobileMetric label="Collected" value={"$"+paid.reduce((s,i)=>s+getT(i),0).toFixed(0)} accent={G}/>
+        <MobileMetric label="Outstanding" value={"$"+pending.reduce((s,i)=>s+getT(i),0).toFixed(0)} accent="#f59e0b"/>
+        <MobileMetric label="Overdue" value={invoices.filter(i=>i.status==="Overdue").length + ""} accent="#ef4444"/>
+      </div>
+
+      <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a", marginBottom: 10 }}>Awaiting Payment</div>
+      <div style={{ display:"flex", flexDirection:"column", gap:10, marginBottom:16 }}>
+        {pending.length===0&&<div style={{textAlign:"center",padding:24,color:"#94a3b8",fontSize:14}}>All caught up! 🎉</div>}
+        {pending.map(inv=>(
+          <MobileCard key={inv.id}>
+            <div style={{ padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div>
+                <div style={{ fontSize:14, fontWeight:700, color:"#0f172a" }}>{inv.customer}</div>
+                <div style={{ fontSize:12, color:"#94a3b8", fontFamily:"monospace", marginTop:2 }}>{inv.id} · {inv.date||inv.issued||""}</div>
+                <Badge status={inv.status} />
+              </div>
+              <div style={{ textAlign:"right" }}>
+                <div style={{ fontSize:17, fontWeight:800, color:"#0f172a", marginBottom:8 }}>${getT(inv).toFixed(2)}</div>
+                <button onClick={()=>markPaid(inv.id)} style={{ padding:"9px 16px", borderRadius:10, background:G, color:"#fff", border:"none", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:5 }}>
+                  <Check size={13}/> Mark Paid
+                </button>
+              </div>
+            </div>
+          </MobileCard>
+        ))}
+      </div>
+
+      <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a", marginBottom: 10 }}>Payment History</div>
+      <MobileCard>
+        {paid.length===0&&<div style={{padding:"16px",textAlign:"center",color:"#94a3b8",fontSize:13}}>No payments yet.</div>}
+        {paid.slice(-10).reverse().map((inv,i,arr)=>(
+          <div key={inv.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 16px", borderBottom:i<arr.length-1?"1px solid #f8fafc":"none" }}>
+            <div>
+              <div style={{ fontSize:13, fontWeight:600, color:"#0f172a" }}>{inv.customer}</div>
+              <div style={{ fontSize:11, color:"#94a3b8", fontFamily:"monospace" }}>{inv.id}</div>
+            </div>
+            <span style={{ fontSize:14, fontWeight:700, color:G }}>+${getT(inv).toFixed(2)}</span>
+          </div>
+        ))}
+      </MobileCard>
+    </div>
+  );
+}
+
+// ─── Mobile Pricing ───────────────────────────────────────────────────────
+function MobilePricing({ services, setServices }) {
+  const [svc,    setSvc]    = useState(services[0]);
+  const [cplx,   setCplx]   = useState(1);
+  const [rush,   setRush]   = useState(false);
+  const [revs,   setRevs]   = useState(2);
+  const [margin, setMargin] = useState(30);
+
+  const cur   = services.find(s=>s.id===svc?.id) || services[0];
+  const cMult = [1,1.25,1.5,2][cplx];
+  const cLbl  = ["Simple","Standard","Complex","Enterprise"][cplx];
+  const rFee  = rush ? cur.base*0.35 : 0;
+  const rvFee = Math.max(0,revs-2)*50;
+  const sub   = cur.base*cMult+rFee+rvFee;
+  const prof  = sub*(margin/100);
+  const final = sub+prof;
+  const hrs   = Math.ceil(cur.hours*cMult);
+
+  return (
+    <div style={{ padding:"16px 16px 0" }}>
+      <div style={{ fontSize:20, fontWeight:800, color:"#0f172a", marginBottom:14 }}>Pricing Calculator</div>
+
+      <MobileCard style={{ padding:16, marginBottom:12 }}>
+        <Fld label="Select Service">
+          <select value={cur.id} onChange={e=>setSvc(services.find(s=>s.id===+e.target.value))} style={{...inp, fontSize:15}}>
+            {services.map(s=><option key={s.id} value={s.id}>{s.name} — ${s.base}</option>)}
+          </select>
+        </Fld>
+
+        <div style={{ marginBottom:16 }}>
+          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Complexity — <strong>{cLbl}</strong></div>
+          <input type="range" min={0} max={3} step={1} value={cplx} onChange={e=>setCplx(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
+          <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:"#94a3b8", marginTop:4 }}>
+            {["Simple","Standard","Complex","Enterprise"].map(l=><span key={l}>{l}</span>)}
+          </div>
+        </div>
+
+        <div style={{ marginBottom:16 }}>
+          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Profit Margin — <strong>{margin}%</strong></div>
+          <input type="range" min={0} max={60} step={5} value={margin} onChange={e=>setMargin(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
+        </div>
+
+        <div style={{ marginBottom:16 }}>
+          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Revisions included — <strong>{revs}</strong></div>
+          <input type="range" min={1} max={6} step={1} value={revs} onChange={e=>setRevs(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
+        </div>
+
+        <label style={{ display:"flex", alignItems:"center", gap:10, fontSize:14, cursor:"pointer", padding:"4px 0" }}>
+          <input type="checkbox" checked={rush} onChange={e=>setRush(e.target.checked)} style={{ width:20, height:20, accentColor:G }}/>
+          Rush delivery (+35%)
+        </label>
+      </MobileCard>
+
+      {/* Quote price big card */}
+      <div style={{ background:G, borderRadius:16, padding:"20px 20px", marginBottom:12, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <div>
+          <div style={{ fontSize:12, color:"rgba(255,255,255,0.8)", fontWeight:500 }}>Quote Price</div>
+          <div style={{ fontSize:36, fontWeight:900, color:"#fff", letterSpacing:"-1px" }}>${Math.round(final).toLocaleString()}</div>
+          <div style={{ fontSize:12, color:"rgba(255,255,255,0.8)", marginTop:4 }}>${Math.round(final/hrs)}/hr · ~{hrs}h</div>
+        </div>
+        <div style={{ textAlign:"right" }}>
+          <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)", marginBottom:4 }}>Base: ${cur.base}</div>
+          <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)", marginBottom:4 }}>Margin: +${Math.round(prof)}</div>
+          {rush && <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)" }}>Rush: +${Math.round(rFee)}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Mobile Design Hub ────────────────────────────────────────────────────
+function MobileDesignHub() {
+  const [prompt, setPrompt]   = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult]   = useState("");
+
+  const generate = async () => {
+    if (!prompt.trim()) return;
+    setLoading(true); setResult("");
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ model:"claude-sonnet-4-20250514", max_tokens:1000,
+          messages:[{role:"user",content:"You are a creative copywriter for Surge Digital Marketing. Write compelling marketing copy for:\n\n"+prompt+"\n\nProvide: 1 punchy headline, 3 body copy variants (A/B/C), and 2 CTA options."}] })
+      });
+      const d = await res.json();
+      setResult((d.content&&d.content[0]&&d.content[0].text)||"No response.");
+    } catch(_) { setResult("Connection error."); }
+    setLoading(false);
+  };
+
+  const tools = [
+    { name:"Canva",         icon:"🎨", url:"https://canva.com"         },
+    { name:"Adobe Express", icon:"⚡", url:"https://express.adobe.com" },
+    { name:"ElevenLabs",    icon:"🔊", url:"https://elevenlabs.io"     },
+    { name:"Runway ML",     icon:"🎬", url:"https://runwayml.com"      },
+    { name:"Kapwing",       icon:"✂️", url:"https://kapwing.com"       },
+    { name:"Remove.bg",     icon:"🖼️", url:"https://remove.bg"        },
+  ];
+
+  return (
+    <div style={{ padding:"16px 16px 0" }}>
+      <div style={{ fontSize:20, fontWeight:800, color:"#0f172a", marginBottom:14 }}>Design Hub</div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+        {tools.map(t=>(
+          <a key={t.name} href={t.url} target="_blank" rel="noreferrer"
+            style={{ display:"flex", alignItems:"center", gap:10, padding:"14px 14px", borderRadius:14, background:"#fff", boxShadow:"0 1px 4px rgba(0,0,0,0.07)", textDecoration:"none", color:"inherit" }}>
+            <span style={{ fontSize:22 }}>{t.icon}</span>
+            <div style={{ fontSize:13, fontWeight:600, color:"#0f172a" }}>{t.name}</div>
+          </a>
+        ))}
+      </div>
+
+      <MobileCard style={{ padding:16, marginBottom:16 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+          <div style={{ fontSize:14, fontWeight:700 }}>AI Copywriter</div>
+          <span style={{ fontSize:10, color:"#94a3b8", background:"#f1f5f9", padding:"3px 9px", borderRadius:20 }}>Powered by Claude</span>
+        </div>
+        <textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={3}
+          placeholder="Describe the campaign brief..." style={{ ...inp, resize:"vertical", marginBottom:10, fontSize:15 }}/>
+        <button onClick={generate} disabled={loading} style={{ width:"100%", padding:"13px", borderRadius:12, background:loading?"#cbd5e1":G, color:"#fff", border:"none", fontSize:15, fontWeight:700, cursor:loading?"not-allowed":"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+          <Zap size={14}/> {loading?"Generating...":"Generate Copy"}
+        </button>
+        {result && (
+          <div style={{ marginTop:12, padding:"14px", background:"#f8fafc", borderRadius:10, fontSize:13, lineHeight:1.7, whiteSpace:"pre-wrap" }}>{result}</div>
+        )}
+      </MobileCard>
+    </div>
+  );
+}
+
+// ─── "More" sheet for overflow nav items ─────────────────────────────────
+function MoreSheet({ currentView, setView, onClose }) {
+  const overflow = NAV.filter(n => !NAV_PRIMARY.includes(n.id));
+  return (
+    <div style={{ position:"fixed", inset:0, zIndex:9000 }}>
+      <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.4)" }}/>
+      <div style={{ position:"absolute", bottom:0, left:0, right:0, background:"#fff", borderRadius:"20px 20px 0 0", padding:"8px 0 calc(24px + env(safe-area-inset-bottom))" }}>
+        <div style={{ width:36, height:4, background:"#e2e8f0", borderRadius:2, margin:"0 auto 16px" }}/>
+        <div style={{ padding:"0 8px" }}>
+          {overflow.map(({ id, label, Icon }) => (
+            <button key={id} onClick={() => { setView(id); onClose(); }}
+              style={{ display:"flex", alignItems:"center", gap:14, width:"100%", padding:"14px 16px", border:"none", background:currentView===id?G+"10":"transparent", borderRadius:12, cursor:"pointer", marginBottom:4, color:currentView===id?G:"#0f172a" }}>
+              <div style={{ width:40, height:40, borderRadius:11, background:currentView===id?G+"18":"#f1f5f9", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                <Icon size={19} color={currentView===id?G:"#64748b"}/>
+              </div>
+              <span style={{ fontSize:16, fontWeight:600 }}>{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ─── Root App ─────────────────────────────────────────────────────────────
 export default function SDMHub() {
@@ -2538,8 +3175,22 @@ export default function SDMHub() {
   const [invoices,  setInvoices]  = useState(INIT_INVOICES);
   const [expenses,  setExpenses]  = useState(INIT_EXPENSES);
   const [services,  setServices]  = useState(DEFAULT_SERVICES);
+  const [showMore,  setShowMore]  = useState(false);
+  const isMobile = useIsMobile();
 
   const renderView = () => {
+    if (isMobile) {
+      switch (view) {
+        case "dashboard":  return <MobileDashboard  customers={customers} invoices={invoices} expenses={expenses} />;
+        case "customers":  return <MobileCustomers  customers={customers} setCustomers={setCustomers} />;
+        case "invoices":   return <MobileInvoices   invoices={invoices}   setInvoices={setInvoices}   customers={customers} />;
+        case "expenses":   return <MobileExpenses   expenses={expenses}   setExpenses={setExpenses} />;
+        case "calculator": return <MobilePricing    services={services}   setServices={setServices} />;
+        case "payments":   return <MobilePayments   invoices={invoices}   setInvoices={setInvoices} />;
+        case "design":     return <MobileDesignHub />;
+        default:           return null;
+      }
+    }
     switch (view) {
       case "dashboard":  return <Dashboard  customers={customers} invoices={invoices} expenses={expenses} />;
       case "customers":  return <Customers  customers={customers} setCustomers={setCustomers} />;
@@ -2552,9 +3203,79 @@ export default function SDMHub() {
     }
   };
 
+  // ── MOBILE LAYOUT ────────────────────────────────────────────────────────
+  if (isMobile) {
+    const bottomNavItems = NAV.filter(n => NAV_PRIMARY.includes(n.id));
+    return (
+      <div style={{ fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", background:"#f5f7fa", minHeight:"100vh" }}>
+
+        {/* Mobile Header */}
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 16px 10px", background:"#fff", borderBottom:"2px solid "+G, position:"sticky", top:0, zIndex:100 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:9 }}>
+            <img src={LOGO_SVG} alt="Surge" style={{ width:34, height:34, objectFit:"contain" }}/>
+            <div>
+              <div style={{ fontSize:14, fontWeight:800, color:"#0f172a", lineHeight:1.1 }}>SDM Hub</div>
+              <div style={{ fontSize:10, color:"#94a3b8" }}>Business Command Center</div>
+            </div>
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+            <span style={{ width:7, height:7, borderRadius:"50%", background:G, display:"inline-block" }}/>
+            <span style={{ fontSize:11, color:G, fontWeight:600 }}>Live</span>
+          </div>
+        </div>
+
+        {/* Scrollable content — bottom-padded for nav bar */}
+        <div style={{ paddingBottom:"calc(80px + env(safe-area-inset-bottom))", minHeight:"calc(100vh - 56px)", overflowY:"auto" }}>
+          {renderView()}
+        </div>
+
+        {/* Bottom Nav Bar */}
+        <div style={{
+          position:"fixed", bottom:0, left:0, right:0, zIndex:200,
+          background:"rgba(255,255,255,0.95)",
+          backdropFilter:"blur(12px)",
+          WebkitBackdropFilter:"blur(12px)",
+          borderTop:"1px solid rgba(0,0,0,0.08)",
+          paddingBottom:"env(safe-area-inset-bottom)",
+          display:"flex",
+        }}>
+          {bottomNavItems.map(({ id, label, Icon }) => (
+            <button key={id} onClick={() => setView(id)} style={{
+              flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+              padding:"8px 4px 6px", border:"none", background:"transparent", cursor:"pointer",
+              gap:3, WebkitTapHighlightColor:"transparent", minHeight:56,
+            }}>
+              <div style={{ width:36, height:36, borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", background:view===id?G+"15":"transparent", transition:"background 0.15s" }}>
+                <Icon size={20} color={view===id?G:"#94a3b8"}/>
+              </div>
+              <span style={{ fontSize:10, fontWeight:view===id?700:400, color:view===id?G:"#94a3b8", lineHeight:1 }}>{label}</span>
+            </button>
+          ))}
+          {/* More button */}
+          <button onClick={() => setShowMore(true)} style={{
+            flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+            padding:"8px 4px 6px", border:"none", background:"transparent", cursor:"pointer",
+            gap:3, WebkitTapHighlightColor:"transparent", minHeight:56,
+          }}>
+            <div style={{ width:36, height:36, borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", background:!NAV_PRIMARY.includes(view)&&view?"#16C06015":"transparent" }}>
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <circle cx="4" cy="10" r="1.5" fill={!NAV_PRIMARY.includes(view)&&view?G:"#94a3b8"}/>
+                <circle cx="10" cy="10" r="1.5" fill={!NAV_PRIMARY.includes(view)&&view?G:"#94a3b8"}/>
+                <circle cx="16" cy="10" r="1.5" fill={!NAV_PRIMARY.includes(view)&&view?G:"#94a3b8"}/>
+              </svg>
+            </div>
+            <span style={{ fontSize:10, fontWeight:!NAV_PRIMARY.includes(view)&&view?700:400, color:!NAV_PRIMARY.includes(view)&&view?G:"#94a3b8", lineHeight:1 }}>More</span>
+          </button>
+        </div>
+
+        {showMore && <MoreSheet currentView={view} setView={setView} onClose={() => setShowMore(false)} />}
+      </div>
+    );
+  }
+
+  // ── DESKTOP LAYOUT ────────────────────────────────────────────────────────
   return (
     <div style={{ fontFamily: "var(--font-sans)", fontSize: 13, minHeight: 700 }}>
-      {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 18px", borderBottom: "2px solid " + G, background: "var(--color-background-primary)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <img src={LOGO_SVG} alt="Surge Digital Marketing" style={{ width: 34, height: 34 }} />
@@ -2564,13 +3285,11 @@ export default function SDMHub() {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 10, color: "var(--color-text-secondary)" }}>Apr 2026</span>
+          <span style={{ fontSize: 10, color: "var(--color-text-secondary)" }}>2026</span>
           <span style={{ width: 6, height: 6, borderRadius: "50%", background: G, display: "inline-block" }} />
           <span style={{ fontSize: 10, color: G, fontWeight: 500 }}>Live</span>
         </div>
       </div>
-
-      {/* Nav */}
       <div style={{ display: "flex", overflowX: "auto", padding: "0 10px", background: "var(--color-background-secondary)", borderBottom: "0.5px solid var(--color-border-tertiary)" }}>
         {NAV.map(({ id, label, Icon }) => (
           <button key={id} onClick={() => setView(id)} style={{
@@ -2585,8 +3304,6 @@ export default function SDMHub() {
           </button>
         ))}
       </div>
-
-      {/* Content */}
       <div style={{ padding: 16 }}>{renderView()}</div>
     </div>
   );
