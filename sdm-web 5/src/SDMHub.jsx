@@ -2582,174 +2582,115 @@ function MobileDashboard({ customers, invoices, expenses }) {
   const exptot = yExps.reduce((s, e) => s + e.amount, 0);
   const net    = paid - exptot;
   const owed   = invoices.filter(i => ["Pending","Overdue"].includes(i.status)).reduce((s,i)=>s+getQuoteTotal(i),0);
+  const activeClients = customers.filter(c=>c.status==="Active").length;
+  const overdueCount  = invoices.filter(i=>i.status==="Overdue").length;
+  const prevYear = year - 1;
+  const prevPaid = invoices.filter(i=>parseInt((i.date||i.issued||"").slice(0,4))===prevYear&&i.status==="Paid").reduce((s,i)=>s+getQuoteTotal(i),0);
+  const revChange = prevPaid > 0 ? Math.round((paid-prevPaid)/prevPaid*100) : null;
 
   return (
-    <div style={{ padding: "16px 16px 0" }}>
-      {/* Year picker */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+    <div style={{ padding: "12px 16px 0" }}>
+
+      {/* Year selector row */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16 }}>
         <div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Overview</div>
-          <div style={{ fontSize: 12, color: "#94a3b8" }}>Surge Digital Marketing</div>
+          <div style={{ fontSize:24, fontWeight:900, color:"#0f172a", letterSpacing:"-0.5px" }}>Overview</div>
+          <div style={{ fontSize:12, color:"#94a3b8", marginTop:1 }}>Surge Digital Marketing</div>
         </div>
-        <select value={year} onChange={e => setYear(+e.target.value)}
-          style={{ fontSize: 13, fontWeight: 700, padding: "6px 12px", borderRadius: 20, border: "1.5px solid " + G, color: G, background: G + "12", cursor: "pointer", width: "auto" }}>
-          {availYears.map(y => <option key={y} value={y}>{y}</option>)}
+        <select value={year} onChange={e=>setYear(+e.target.value)}
+          style={{ fontSize:14, fontWeight:700, padding:"7px 14px", borderRadius:20, border:"2px solid "+G, color:G, background:G+"12", cursor:"pointer", width:"auto", outline:"none" }}>
+          {availYears.map(y=><option key={y} value={y}>{y}</option>)}
         </select>
       </div>
 
-      {/* KPI 2-col grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        <MobileMetric label={"Revenue " + year} value={"$" + Math.round(paid).toLocaleString()} accent={G}
-          icon={<DollarSign size={16} color={G} />} />
-        <MobileMetric label={"Expenses " + year} value={"$" + Math.round(exptot).toLocaleString()} accent="#ef4444"
-          icon={<DollarSign size={16} color="#ef4444" />} />
-        <MobileMetric label="Net Income" value={(net >= 0 ? "+" : "") + "$" + Math.abs(Math.round(net)).toLocaleString()}
-          accent={net >= 0 ? "#15803d" : "#ef4444"} sub={paid > 0 ? Math.round((net/paid)*100) + "% margin" : ""}
-          icon={<TrendingUp size={16} color={net >= 0 ? "#15803d" : "#ef4444"} />} />
-        <MobileMetric label="Outstanding" value={"$" + Math.round(owed).toLocaleString()} accent="#f59e0b"
-          icon={<Clock size={16} color="#f59e0b" />} />
+      {/* Hero revenue card */}
+      <div style={{ background:"linear-gradient(135deg, #0f172a 0%, #1e293b 100%)", borderRadius:20, padding:"22px 20px 18px", marginBottom:12, position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", top:-20, right:-20, width:100, height:100, borderRadius:"50%", background:G+"20" }}/>
+        <div style={{ position:"absolute", bottom:-30, right:30, width:60, height:60, borderRadius:"50%", background:G+"15" }}/>
+        <div style={{ fontSize:12, color:"rgba(255,255,255,0.6)", fontWeight:500, marginBottom:4 }}>Total Revenue {year}</div>
+        <div style={{ fontSize:38, fontWeight:900, color:"#fff", letterSpacing:"-1px", lineHeight:1 }}>
+          ${paid.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+        </div>
+        {revChange !== null && (
+          <div style={{ fontSize:12, color:revChange>=0?"#4ade80":"#f87171", marginTop:6, fontWeight:600 }}>
+            {revChange>=0?"▲":"▼"} {Math.abs(revChange)}% vs {prevYear}
+          </div>
+        )}
+        <div style={{ display:"flex", gap:20, marginTop:16, paddingTop:14, borderTop:"1px solid rgba(255,255,255,0.1)" }}>
+          <div>
+            <div style={{ fontSize:10, color:"rgba(255,255,255,0.5)", fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px" }}>Expenses</div>
+            <div style={{ fontSize:16, fontWeight:700, color:"#f87171" }}>${exptot.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+          </div>
+          <div>
+            <div style={{ fontSize:10, color:"rgba(255,255,255,0.5)", fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px" }}>Net Income</div>
+            <div style={{ fontSize:16, fontWeight:700, color:net>=0?"#4ade80":"#f87171" }}>
+              {net>=0?"+":""}${Math.abs(net).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize:10, color:"rgba(255,255,255,0.5)", fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px" }}>Margin</div>
+            <div style={{ fontSize:16, fontWeight:700, color:"#fff" }}>{paid>0?Math.round((net/paid)*100):0}%</div>
+          </div>
+        </div>
       </div>
 
-      {/* Recent activity */}
-      <MobileCard style={{ marginBottom: 16 }}>
-        <div style={{ padding: "14px 16px 10px", fontSize: 13, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid #f1f5f9" }}>
-          Recent Paid — {year}
-        </div>
-        {yInvs.filter(i => i.status === "Paid").slice(-5).reverse().map((inv, i, arr) => (
-          <div key={inv.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderBottom: i < arr.length-1 ? "1px solid #f8fafc" : "none" }}>
+      {/* 2-col stat pills */}
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
+        {[
+          { label:"Outstanding", value:"$"+Math.round(owed).toLocaleString(), accent:"#f59e0b", sub:overdueCount+" overdue", icon:<Clock size={18} color="#f59e0b"/> },
+          { label:"Active Clients", value:activeClients, accent:G, sub:customers.length+" total", icon:<Users size={18} color={G}/> },
+        ].map(m=>(
+          <div key={m.label} style={{ background:"#fff", borderRadius:16, padding:"14px 15px", display:"flex", justifyContent:"space-between", alignItems:"flex-start", boxShadow:"0 1px 4px rgba(0,0,0,0.06)" }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{inv.customer}</div>
-              <div style={{ fontSize: 11, color: "#94a3b8", fontFamily: "monospace" }}>{inv.id}</div>
+              <div style={{ fontSize:11, color:"#94a3b8", fontWeight:500, marginBottom:3 }}>{m.label}</div>
+              <div style={{ fontSize:24, fontWeight:800, color:m.accent, letterSpacing:"-0.5px" }}>{m.value}</div>
+              <div style={{ fontSize:11, color:"#94a3b8", marginTop:2 }}>{m.sub}</div>
             </div>
-            <div style={{ fontWeight: 700, fontSize: 15, color: G }}>${getQuoteTotal(inv).toFixed(2)}</div>
+            <div style={{ width:38, height:38, borderRadius:11, background:m.accent+"18", display:"flex", alignItems:"center", justifyContent:"center" }}>{m.icon}</div>
           </div>
         ))}
-        {yInvs.filter(i=>i.status==="Paid").length===0 && (
-          <div style={{ padding: "20px 16px", textAlign: "center", color: "#94a3b8", fontSize: 13 }}>No paid invoices for {year}.</div>
-        )}
-      </MobileCard>
+      </div>
 
-      {/* Active clients count */}
-      <MobileCard style={{ marginBottom: 16 }}>
-        <div style={{ padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 500, marginBottom: 2 }}>Active Clients</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: G }}>{customers.filter(c=>c.status==="Active").length}</div>
-          </div>
-          <div style={{ width: 48, height: 48, borderRadius: 14, background: G+"18", display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Users size={22} color={G} />
-          </div>
+      {/* Recent paid invoices */}
+      <MobileCard style={{ marginBottom:12 }}>
+        <div style={{ padding:"14px 16px 0", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+          <div style={{ fontSize:14, fontWeight:700, color:"#0f172a" }}>Recent Paid — {year}</div>
+          <span style={{ fontSize:11, color:"#94a3b8" }}>{yInvs.filter(i=>i.status==="Paid").length} invoices</span>
+        </div>
+        <div style={{ padding:"4px 0 4px" }}>
+          {yInvs.filter(i=>i.status==="Paid").slice(-6).reverse().map((inv,i,arr)=>(
+            <div key={inv.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"11px 16px", borderTop:"1px solid #f8fafc" }}>
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:"#0f172a", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{inv.customer}</div>
+                <div style={{ fontSize:11, color:"#94a3b8", fontFamily:"monospace", marginTop:1 }}>{inv.id} · {inv.date||inv.issued||""}</div>
+              </div>
+              <div style={{ fontSize:15, fontWeight:800, color:G, marginLeft:12, flexShrink:0 }}>${getQuoteTotal(inv).toFixed(2)}</div>
+            </div>
+          ))}
+          {yInvs.filter(i=>i.status==="Paid").length===0&&(
+            <div style={{ padding:"20px 16px", textAlign:"center", color:"#94a3b8", fontSize:13 }}>No paid invoices for {year}.</div>
+          )}
         </div>
       </MobileCard>
-    </div>
-  );
-}
 
-// ─── Mobile Clients ───────────────────────────────────────────────────────
-function MobileCustomers({ customers, setCustomers }) {
-  const [search,   setSearch]   = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [expanded, setExpanded] = useState(null);
-  const blankForm = { name:"", email:"", phone:"", city:"", state:"", paymentMethod:"Zelle", service:"", status:"Active" };
-  const [form, setForm] = useState(blankForm);
-
-  const filtered = customers.filter(c => {
-    const q = search.toLowerCase();
-    return !q || c.name.toLowerCase().includes(q) || (c.email||"").toLowerCase().includes(q) || (c.phone||"").includes(q);
-  });
-
-  const save = () => {
-    if (!form.name.trim()) return;
-    setCustomers(p => [...p, { ...form, id: Date.now(), joined: new Date().getFullYear().toString(), revenue: 0 }]);
-    setForm(blankForm); setShowForm(false);
-  };
-
-  const PAY_COLORS = { Zelle:"#6d28d9", Cashapp:"#16C060", Square:"#1a1a1a", Venmo:"#008cff", Check:"#64748b", Other:"#64748b" };
-
-  return (
-    <div style={{ padding: "16px 16px 0" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Clients</div>
-        <button onClick={() => setShowForm(true)} style={{ display: "flex", alignItems: "center", gap: 5, padding: "10px 16px", borderRadius: 12, background: G, color: "#fff", border: "none", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-          <Plus size={14} /> Add
-        </button>
-      </div>
-
-      {/* Search */}
-      <div style={{ position: "relative", marginBottom: 14 }}>
-        <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", pointerEvents: "none" }} />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." style={{ paddingLeft: 36, borderRadius: 12, fontSize: 15, padding: "12px 12px 12px 36px" }} />
-      </div>
-
-      {/* Client cards */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {filtered.map(c => {
-          const isOpen = expanded === c.id;
-          const pc = PAY_COLORS[c.paymentMethod] || "#64748b";
-          return (
-            <MobileCard key={c.id}>
-              <div onClick={() => setExpanded(isOpen ? null : c.id)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", cursor: "pointer" }}>
-                <div style={{ width: 44, height: 44, borderRadius: 12, background: G+"1a", display:"flex", alignItems:"center", justifyContent:"center", flexShrink: 0 }}>
-                  <span style={{ fontSize: 14, fontWeight: 800, color: G }}>{c.name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase()}</span>
+      {/* YoY quick compare */}
+      {availYears.length > 1 && (
+        <MobileCard style={{ marginBottom:16 }}>
+          <div style={{ padding:"12px 16px 0", fontSize:13, fontWeight:700, color:"#0f172a" }}>Year Comparison</div>
+          <div style={{ display:"flex", gap:0 }}>
+            {availYears.slice(0,3).map((y,i)=>{
+              const yRev = invoices.filter(iv=>parseInt((iv.date||iv.issued||"").slice(0,4))===y&&iv.status==="Paid").reduce((s,iv)=>s+getQuoteTotal(iv),0);
+              const yExp2 = expenses.filter(e=>parseInt((e.date||"").slice(0,4))===y).reduce((s,e)=>s+e.amount,0);
+              return (
+                <div key={y} onClick={()=>setYear(y)} style={{ flex:1, padding:"12px 14px", borderRight:i<availYears.slice(0,3).length-1?"1px solid #f1f5f9":"none", cursor:"pointer", background:y===year?G+"08":"transparent" }}>
+                  <div style={{ fontSize:11, fontWeight:700, color:y===year?G:"#94a3b8", marginBottom:5 }}>{y}</div>
+                  <div style={{ fontSize:14, fontWeight:700, color:G }}>${Math.round(yRev/1000)}k</div>
+                  <div style={{ fontSize:11, color:"#ef4444" }}>-${Math.round(yExp2/1000)}k</div>
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</div>
-                  <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>{c.service || "No service set"} · {[c.city, c.state].filter(Boolean).join(", ") || "No location"}</div>
-                </div>
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: G }}>{c.revenue > 0 ? "$" + c.revenue.toLocaleString() : "New"}</div>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: pc, background: pc+"18", padding: "2px 7px", borderRadius: 20 }}>{c.paymentMethod || "—"}</span>
-                </div>
-              </div>
-              {isOpen && (
-                <div style={{ padding: "12px 16px 16px", borderTop: "1px solid #f1f5f9", background: "#fafafa" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    {[
-                      { label: "Email",   value: c.email  || "—" },
-                      { label: "Phone",   value: c.phone  || "—" },
-                      { label: "City",    value: c.city   || "—" },
-                      { label: "State",   value: c.state  || "—" },
-                      { label: "Payment", value: c.paymentMethod || "—" },
-                      { label: "Since",   value: c.joined || "—" },
-                    ].map(({ label, value }) => (
-                      <div key={label}>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 2 }}>{label}</div>
-                        <div style={{ fontSize: 13, color: "#0f172a", fontWeight: 500 }}>{value}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <button onClick={() => setCustomers(p => p.filter(x => x.id !== c.id))}
-                    style={{ marginTop: 12, width: "100%", padding: "10px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#ef4444", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                    Remove Client
-                  </button>
-                </div>
-              )}
-            </MobileCard>
-          );
-        })}
-        {filtered.length === 0 && <div style={{ textAlign: "center", padding: 32, color: "#94a3b8", fontSize: 14 }}>No clients found.</div>}
-      </div>
-
-      {showForm && (
-        <Modal title="Add Client" onClose={() => { setShowForm(false); setForm(blankForm); }}>
-          <Fld label="Name"><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Client name" style={inp}/></Fld>
-          <Fld label="Email"><input value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} placeholder="email@example.com" style={inp}/></Fld>
-          <Fld label="Phone"><input value={form.phone} onChange={e=>setForm(f=>({...f,phone:e.target.value}))} placeholder="(617) 555-0000" style={inp}/></Fld>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <Fld label="City"><input value={form.city} onChange={e=>setForm(f=>({...f,city:e.target.value}))} placeholder="Chelsea" style={inp}/></Fld>
-            <Fld label="State"><input value={form.state} onChange={e=>setForm(f=>({...f,state:e.target.value}))} placeholder="MA" style={inp}/></Fld>
+              );
+            })}
           </div>
-          <Fld label="Payment Method">
-            <select value={form.paymentMethod} onChange={e=>setForm(f=>({...f,paymentMethod:e.target.value}))} style={inp}>
-              {["Zelle","Cashapp","Square","Venmo","Check","Other"].map(p=><option key={p}>{p}</option>)}
-            </select>
-          </Fld>
-          <Fld label="Service"><input value={form.service} onChange={e=>setForm(f=>({...f,service:e.target.value}))} placeholder="Logo Design, Web Design..." style={inp}/></Fld>
-          <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-            <button onClick={() => { setShowForm(false); setForm(blankForm); }} style={{ flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #e2e8f0", background: "#f8fafc", fontSize: 14, cursor: "pointer" }}>Cancel</button>
-            <Btn onClick={save} style={{ flex: 2, padding: "12px", borderRadius: 10, fontSize: 14 }}>Add Client</Btn>
-          </div>
-        </Modal>
+        </MobileCard>
       )}
     </div>
   );
@@ -2853,109 +2794,6 @@ function MobileInvoices({ invoices, setInvoices, customers }) {
   );
 }
 
-// ─── Mobile Expenses ──────────────────────────────────────────────────────
-function MobileExpenses({ expenses, setExpenses }) {
-  const availYears = [...new Set(expenses.map(e=>parseInt((e.date||"2026").slice(0,4))))].filter(Boolean).sort((a,b)=>b-a);
-  const [yr, setYr]       = useState(2026);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm]   = useState({ desc:"", amount:"", category:"Software", date:"", recurring:false });
-
-  const yExp  = expenses.filter(e=>parseInt((e.date||"").slice(0,4))===yr);
-  const total = yExp.reduce((s,e)=>s+e.amount,0);
-  const recur = yExp.filter(e=>e.recurring).reduce((s,e)=>s+e.amount,0);
-
-  const today = new Date("2026-05-04");
-  const upcoming = expenses.filter(e => { const d=new Date(e.date); const diff=(d-today)/(1000*60*60*24); return diff>=0&&diff<=45; });
-
-  const save = () => {
-    if (!form.desc||!form.amount) return;
-    setExpenses(p=>[...p,{...form,id:Date.now(),amount:parseFloat(form.amount),year:yr}]);
-    setForm({desc:"",amount:"",category:"Software",date:"",recurring:false}); setShowForm(false);
-  };
-
-  return (
-    <div style={{ padding: "16px 16px 0" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>Expenses</div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <select value={yr} onChange={e=>setYr(+e.target.value)}
-            style={{ fontSize: 13, fontWeight: 700, padding: "6px 12px", borderRadius: 20, border: "1.5px solid "+G, color: G, background: G+"12", width: "auto" }}>
-            {availYears.map(y=><option key={y} value={y}>{y}</option>)}
-          </select>
-          <button onClick={()=>setShowForm(true)} style={{ width:40, height:40, borderRadius:12, background:G, color:"#fff", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-            <Plus size={16}/>
-          </button>
-        </div>
-      </div>
-
-      {/* Upcoming alert */}
-      {upcoming.length > 0 && (
-        <div style={{ marginBottom: 14, padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderLeft: "4px solid #f59e0b", borderRadius: "0 12px 12px 0" }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: "#92400e", marginBottom: 4 }}>⚠️ Upcoming ({upcoming.length})</div>
-          {upcoming.map(e=><div key={e.id} style={{ fontSize: 12, color: "#78350f" }}><strong>{e.desc}</strong> — ${e.amount.toFixed(2)} on {e.date}</div>)}
-        </div>
-      )}
-
-      {/* KPIs */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
-        <MobileMetric label={"Total " + yr} value={"$" + total.toFixed(2)} accent="#ef4444" icon={<DollarSign size={16} color="#ef4444"/>}/>
-        <MobileMetric label="Monthly Recurring" value={"$" + recur.toFixed(2)} sub={"$"+(recur*12).toFixed(0)+"/yr"} icon={<TrendingUp size={16} color="#64748b"/>}/>
-      </div>
-
-      {/* Recurring subscriptions */}
-      {yr === 2026 && yExp.filter(e=>e.recurring).length > 0 && (
-        <MobileCard style={{ marginBottom: 14 }}>
-          <div style={{ padding: "12px 16px 8px", fontSize: 13, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid #f1f5f9" }}>Monthly Subscriptions</div>
-          {yExp.filter(e=>e.recurring).map(e=>(
-            <div key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"11px 16px", borderBottom:"1px solid #f8fafc" }}>
-              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{ fontSize:9, background:"#dbeafe", color:"#1d4ed8", borderRadius:3, padding:"1px 5px", fontWeight:700 }}>↻</span>
-                <span style={{ fontSize:13, color:"#0f172a", fontWeight:500 }}>{e.desc}</span>
-              </div>
-              <span style={{ fontSize:13, fontWeight:700, color:"#1d4ed8" }}>${e.amount.toFixed(2)}/mo</span>
-            </div>
-          ))}
-        </MobileCard>
-      )}
-
-      {/* Expense list */}
-      <MobileCard style={{ marginBottom: 16 }}>
-        {yExp.filter(e=>!e.recurring).map((e,i,arr)=>(
-          <div key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 16px", borderBottom:i<arr.length-1?"1px solid #f8fafc":"none" }}>
-            <div>
-              <div style={{ fontSize:13, color:"#0f172a", fontWeight:500 }}>{e.desc}</div>
-              <div style={{ fontSize:11, color:"#94a3b8", marginTop:1 }}>{e.category} · {e.date}</div>
-            </div>
-            <span style={{ fontSize:14, fontWeight:700, color:"#ef4444" }}>-${e.amount.toFixed(2)}</span>
-          </div>
-        ))}
-        {yExp.filter(e=>!e.recurring).length===0&&<div style={{padding:"16px",textAlign:"center",color:"#94a3b8",fontSize:13}}>No one-time expenses for {yr}.</div>}
-      </MobileCard>
-
-      {showForm && (
-        <Modal title="Add Expense" onClose={()=>setShowForm(false)}>
-          <Fld label="Description"><input value={form.desc} onChange={e=>setForm(f=>({...f,desc:e.target.value}))} placeholder="Adobe Creative Cloud" style={inp}/></Fld>
-          <Fld label="Amount ($)"><input type="number" step="0.01" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="0.00" style={inp}/></Fld>
-          <Fld label="Category">
-            <select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={inp}>
-              {["Software","Advertising","Infrastructure","Operations","Other"].map(c=><option key={c}>{c}</option>)}
-            </select>
-          </Fld>
-          <Fld label="Date"><input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={inp}/></Fld>
-          <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:14, marginBottom:16, cursor:"pointer", padding:"4px 0" }}>
-            <input type="checkbox" checked={form.recurring} onChange={e=>setForm(f=>({...f,recurring:e.target.checked}))} style={{ width:18, height:18 }}/>
-            Recurring monthly
-          </label>
-          <div style={{ display:"flex", gap:8 }}>
-            <button onClick={()=>setShowForm(false)} style={{ flex:1, padding:"12px", borderRadius:10, border:"1px solid #e2e8f0", background:"#f8fafc", fontSize:14, cursor:"pointer" }}>Cancel</button>
-            <Btn onClick={save} style={{ flex:2, padding:"12px", fontSize:14 }}>Add</Btn>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 // ─── Mobile Payments ──────────────────────────────────────────────────────
 function MobilePayments({ invoices, setInvoices }) {
   const getT   = inv => getQuoteTotal(inv);
@@ -3008,76 +2846,6 @@ function MobilePayments({ invoices, setInvoices }) {
           </div>
         ))}
       </MobileCard>
-    </div>
-  );
-}
-
-// ─── Mobile Pricing ───────────────────────────────────────────────────────
-function MobilePricing({ services, setServices }) {
-  const [svc,    setSvc]    = useState(services[0]);
-  const [cplx,   setCplx]   = useState(1);
-  const [rush,   setRush]   = useState(false);
-  const [revs,   setRevs]   = useState(2);
-  const [margin, setMargin] = useState(30);
-
-  const cur   = services.find(s=>s.id===svc?.id) || services[0];
-  const cMult = [1,1.25,1.5,2][cplx];
-  const cLbl  = ["Simple","Standard","Complex","Enterprise"][cplx];
-  const rFee  = rush ? cur.base*0.35 : 0;
-  const rvFee = Math.max(0,revs-2)*50;
-  const sub   = cur.base*cMult+rFee+rvFee;
-  const prof  = sub*(margin/100);
-  const final = sub+prof;
-  const hrs   = Math.ceil(cur.hours*cMult);
-
-  return (
-    <div style={{ padding:"16px 16px 0" }}>
-      <div style={{ fontSize:20, fontWeight:800, color:"#0f172a", marginBottom:14 }}>Pricing Calculator</div>
-
-      <MobileCard style={{ padding:16, marginBottom:12 }}>
-        <Fld label="Select Service">
-          <select value={cur.id} onChange={e=>setSvc(services.find(s=>s.id===+e.target.value))} style={{...inp, fontSize:15}}>
-            {services.map(s=><option key={s.id} value={s.id}>{s.name} — ${s.base}</option>)}
-          </select>
-        </Fld>
-
-        <div style={{ marginBottom:16 }}>
-          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Complexity — <strong>{cLbl}</strong></div>
-          <input type="range" min={0} max={3} step={1} value={cplx} onChange={e=>setCplx(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
-          <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:"#94a3b8", marginTop:4 }}>
-            {["Simple","Standard","Complex","Enterprise"].map(l=><span key={l}>{l}</span>)}
-          </div>
-        </div>
-
-        <div style={{ marginBottom:16 }}>
-          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Profit Margin — <strong>{margin}%</strong></div>
-          <input type="range" min={0} max={60} step={5} value={margin} onChange={e=>setMargin(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
-        </div>
-
-        <div style={{ marginBottom:16 }}>
-          <div style={{ fontSize:12, color:"#64748b", marginBottom:8, fontWeight:500 }}>Revisions included — <strong>{revs}</strong></div>
-          <input type="range" min={1} max={6} step={1} value={revs} onChange={e=>setRevs(+e.target.value)} style={{ width:"100%", height:6, accentColor:G }}/>
-        </div>
-
-        <label style={{ display:"flex", alignItems:"center", gap:10, fontSize:14, cursor:"pointer", padding:"4px 0" }}>
-          <input type="checkbox" checked={rush} onChange={e=>setRush(e.target.checked)} style={{ width:20, height:20, accentColor:G }}/>
-          Rush delivery (+35%)
-        </label>
-      </MobileCard>
-
-      {/* Quote price big card */}
-      <div style={{ background:G, borderRadius:16, padding:"20px 20px", marginBottom:12, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-        <div>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,0.8)", fontWeight:500 }}>Quote Price</div>
-          <div style={{ fontSize:36, fontWeight:900, color:"#fff", letterSpacing:"-1px" }}>${Math.round(final).toLocaleString()}</div>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,0.8)", marginTop:4 }}>${Math.round(final/hrs)}/hr · ~{hrs}h</div>
-        </div>
-        <div style={{ textAlign:"right" }}>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)", marginBottom:4 }}>Base: ${cur.base}</div>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)", marginBottom:4 }}>Margin: +${Math.round(prof)}</div>
-          {rush && <div style={{ fontSize:12, color:"rgba(255,255,255,0.7)" }}>Rush: +${Math.round(rFee)}</div>}
-        </div>
-      </div>
     </div>
   );
 }
